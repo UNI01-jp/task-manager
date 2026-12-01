@@ -499,6 +499,20 @@ import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js
     }
   }
 
+  /* Claudeが入れた🤖タスクのうち、期限がちょうど今日のものを置き場から今日の欄の最後へ移す。
+     期限が過ぎたもの・期限なし・自分で入れたタスクは動かさない */
+  function promoteClaudeDue(){
+    var tk = keyOf(new Date()), moved = false;
+    state.inbox = state.inbox.filter(function(t){
+      if(t && typeof t.text === "string" && t.text.indexOf("🤖") === 0 && t.due && daysLeft(t.due) === 0){
+        t.pickedOn = tk; state.today.push(t); moved = true;
+        return false;
+      }
+      return true;
+    });
+    return moved;
+  }
+
   /* 日が変わったとき:上位の候補に出ていたのに選ばれなかったものの見送り回数を1つ増やす */
   function rollover(){
     var tk = keyOf(new Date()), moved = false;
@@ -508,6 +522,7 @@ import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js
       state.plan = { for:"", items:[] };
       moved = true;
     }
+    if(promoteClaudeDue()) moved = true;
     if(!state.lastDay){ state.lastDay = tk; return moved; }
     if(state.lastDay === tk) return moved;
     var used = (state.log[state.lastDay]||[]).length > 0 || state.today.length > 0;
@@ -1065,6 +1080,7 @@ import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js
         if(!p.text) return;
         state.inbox.push({ id:uid(), text:"🤖 " + p.text, due:p.due, skips:0, at:Date.now() });
       });
+      promoteClaudeDue();
       render(); save();
     }catch(e){
       /* 受け取り箱が使えなくても、アプリのほかの機能には影響させない */
