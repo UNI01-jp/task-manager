@@ -157,6 +157,10 @@
     background:var(--surface);border:1px solid var(--line);border-radius:999px;padding:4px 12px;
   }
   .p-chip .btn-x{font-size:13px;padding:0 0 0 2px;margin-right:-4px}
+  .p-chip .p-text{font-size:12.5px;color:inherit;flex:none}
+  .p-chip.open{border-color:var(--accent)}
+  .p-chip .chip{margin-left:5px;vertical-align:1px}
+  #pList .note{flex-basis:100%;width:100%;margin:4px 0 0}
 
   .r-row{display:flex;align-items:center;gap:10px;padding:9px 2px}
   .r-check{
@@ -556,7 +560,7 @@ import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js
   function noteChip(it){ return it.note ? '<span class="chip">内容</span>' : ""; }
 
   function findItem(id){
-    var all = state.inbox.concat(state.today, state.routines, planItems());
+    var all = state.inbox.concat(state.today, state.routines, state.projects, planItems());
     for (var i=0;i<all.length;i++) if(all[i].id === id) return all[i];
     return null;
   }
@@ -641,10 +645,13 @@ import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js
       el.pList.innerHTML = '<div class="empty" style="padding:2px">いまは進行中のものなし。</div>';
       return;
     }
+    var noteHtml = "";
     el.pList.innerHTML = state.projects.map(function(p){
-      return '<span class="p-chip">' + esc(p.text) +
-        (editingProjects ? '<button class="btn btn-x" data-pdel="' + p.id + '" type="button" aria-label="削除">×</button>' : '') + '</span>';
-    }).join("");
+      if(openNote === p.id || editNote === p.id) noteHtml = noteBlock(p);
+      return '<span class="p-chip' + (openNote === p.id ? ' open' : '') + '">'
+        + '<button class="text-btn p-text" data-note="' + p.id + '" type="button">' + esc(p.text) + noteChip(p) + '</button>'
+        + (editingProjects ? '<button class="btn btn-x" data-pdel="' + p.id + '" type="button" aria-label="削除">×</button>' : '') + '</span>';
+    }).join("") + noteHtml;
   }
 
   function renderInbox(){
