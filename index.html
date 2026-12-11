@@ -302,6 +302,26 @@
 
   <section>
     <div class="sec-head">
+      <h2 id="jHead">今日の記録</h2>
+      <span class="j-nav">
+        <button class="link-btn" id="jPrevBtn" data-act="j-prev" type="button">‹ 前の日</button>
+        <span class="count" id="jDate"></span>
+        <button class="link-btn" id="jNextBtn" data-act="j-next" type="button">次の日 ›</button>
+      </span>
+    </div>
+    <div class="journal">
+      <label class="j-label" for="jReceived">🎁 受け取り</label>
+      <textarea class="j-area" id="jReceived" data-jfield="received" rows="2" placeholder="今日受け取ったこと"></textarea>
+      <label class="j-label" for="jDiary">📝 日記・出来事</label>
+      <textarea class="j-area" id="jDiary" data-jfield="diary" rows="2" placeholder="今日あったこと"></textarea>
+      <label class="j-label" for="jIdeas">💡 アイデア・気づき</label>
+      <textarea class="j-area" id="jIdeas" data-jfield="ideas" rows="2" placeholder="思いついたこと・気づいたこと"></textarea>
+    </div>
+    <div class="hint">手を止めると自動で保存されます。前の日の分も「‹ 前の日」で開いて書き足せます。</div>
+  </section>
+
+  <section>
+    <div class="sec-head">
       <h2 id="todayHead">今日やる</h2>
       <span style="display:flex;align-items:center;gap:12px">
         <button class="link-btn" id="tomorrowBtn" data-act="toggle-tomorrow" type="button">明日の分</button>
@@ -327,26 +347,6 @@
     <div id="rEdit" hidden>
       <div class="hint">曜日ボタンで、その曜日だけにできます(全部オンなら毎日)。</div>
     </div>
-  </section>
-
-  <section>
-    <div class="sec-head">
-      <h2 id="jHead">今日の記録</h2>
-      <span class="j-nav">
-        <button class="link-btn" id="jPrevBtn" data-act="j-prev" type="button">‹ 前の日</button>
-        <span class="count" id="jDate"></span>
-        <button class="link-btn" id="jNextBtn" data-act="j-next" type="button">次の日 ›</button>
-      </span>
-    </div>
-    <div class="journal">
-      <label class="j-label" for="jReceived">🎁 受け取り</label>
-      <textarea class="j-area" id="jReceived" data-jfield="received" rows="2" placeholder="今日受け取ったこと"></textarea>
-      <label class="j-label" for="jDiary">📝 日記・出来事</label>
-      <textarea class="j-area" id="jDiary" data-jfield="diary" rows="2" placeholder="今日あったこと"></textarea>
-      <label class="j-label" for="jIdeas">💡 アイデア・気づき</label>
-      <textarea class="j-area" id="jIdeas" data-jfield="ideas" rows="2" placeholder="思いついたこと・気づいたこと"></textarea>
-    </div>
-    <div class="hint">手を止めると自動で保存されます。前の日の分も「‹ 前の日」で開いて書き足せます。</div>
   </section>
 
   <section>
