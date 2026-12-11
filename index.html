@@ -6,9 +6,16 @@
 <title>やること</title>
 <link rel="icon" href="favicon-32.png" sizes="32x32">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#F4F5F2" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#121614" media="(prefers-color-scheme: dark)">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="やること">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="preconnect" href="https://fonts.googleapis.com" crossorigin>
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Old+Mincho:wght@600&family=Zen+Kaku+Gothic+New:wght@400;500;700&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" crossorigin="anonymous" href="https://fonts.googleapis.com/css2?family=Zen+Old+Mincho:wght@600&family=Zen+Kaku+Gothic+New:wght@400;500;700&family=IBM+Plex+Mono:wght@400;500&display=swap">
 <style>
   :root{
     --paper:#F4F5F2;
@@ -224,8 +231,23 @@
     word-break:break-word;
   }
   .status:empty{display:none}
-  .saved{font-family:"IBM Plex Mono",monospace;font-size:11px;color:var(--done);letter-spacing:.04em}
+  .saved{font-family:"IBM Plex Mono","Zen Kaku Gothic New",monospace;font-size:11px;color:var(--done);letter-spacing:.04em}
+  .saved.unsent{color:var(--alert)}
   .saved:empty{display:none}
+  .sync-note{font-size:11px;color:var(--alert)}
+  .sync-note:empty{display:none}
+
+  .j-nav{display:flex;align-items:center;gap:6px}
+  .j-nav .link-btn:disabled{opacity:.3;cursor:default;text-decoration:none}
+  .journal{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);padding:12px 14px 14px;display:flex;flex-direction:column;gap:4px}
+  .j-label{font-size:13px;color:var(--ink-2);margin-top:8px}
+  .j-label:first-child{margin-top:0}
+  .j-area{
+    width:100%;min-height:64px;font-family:inherit;font-size:16px;line-height:1.7;
+    color:var(--ink);background:var(--paper);border:1px solid var(--line);
+    border-radius:8px;padding:9px 11px;resize:vertical;overflow:hidden;
+  }
+  .j-area:focus{outline:none;border-color:var(--accent)}
 
   @media (prefers-reduced-motion: reduce){*{transition:none!important;animation:none!important}}
   @media (max-width:420px){
@@ -270,6 +292,7 @@
     <div class="brand">やること</div>
     <div style="display:flex;align-items:baseline;gap:10px">
       <button class="link-btn" id="logoutBtn" data-act="logout" type="button">ログアウト</button>
+      <span class="sync-note" id="syncNote"></span>
       <span class="saved" id="savedAt"></span>
       <span class="today-date" id="dateLabel">—</span>
     </div>
@@ -304,6 +327,26 @@
     <div id="rEdit" hidden>
       <div class="hint">曜日ボタンで、その曜日だけにできます(全部オンなら毎日)。</div>
     </div>
+  </section>
+
+  <section>
+    <div class="sec-head">
+      <h2 id="jHead">今日の記録</h2>
+      <span class="j-nav">
+        <button class="link-btn" id="jPrevBtn" data-act="j-prev" type="button">‹ 前の日</button>
+        <span class="count" id="jDate"></span>
+        <button class="link-btn" id="jNextBtn" data-act="j-next" type="button">次の日 ›</button>
+      </span>
+    </div>
+    <div class="journal">
+      <label class="j-label" for="jReceived">🎁 受け取り</label>
+      <textarea class="j-area" id="jReceived" data-jfield="received" rows="2" placeholder="今日受け取ったこと"></textarea>
+      <label class="j-label" for="jDiary">📝 日記・出来事</label>
+      <textarea class="j-area" id="jDiary" data-jfield="diary" rows="2" placeholder="今日あったこと"></textarea>
+      <label class="j-label" for="jIdeas">💡 アイデア・気づき</label>
+      <textarea class="j-area" id="jIdeas" data-jfield="ideas" rows="2" placeholder="思いついたこと・気づいたこと"></textarea>
+    </div>
+    <div class="hint">手を止めると自動で保存されます。前の日の分も「‹ 前の日」で開いて書き足せます。</div>
   </section>
 
   <section>
@@ -351,6 +394,7 @@
     7日たったら「週の振り返り」を出して、置き場を並べ替える。<br>
     タスク名をタップすると、やり方などの中身を書いたり見たりできます。<br>
     「今日やる」の並び順は、上にあるものから手をつける順です。<br>
+    電波がなくても使えます。送れていない分は右上に「未送信あり」と出て、つながったら自動で送ります。<br>
     <span style="opacity:.85">1日の区切りは朝4:00。深夜に終えた分も、その日の記録に入ります。</span>
   </footer>
 </div>
@@ -366,8 +410,17 @@
   </div>
 </dialog>
 
+<script>
+/* オフラインでも開けるように Service Worker を登録する */
+if("serviceWorker" in navigator){
+  window.addEventListener("load", function(){
+    navigator.serviceWorker.register("./sw.js").catch(function(){});
+  });
+}
+</script>
+<script src="vendor/supabase-js-2.120.0.js"></script>
 <script type="module">
-import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
+var createClient = (window.supabase && window.supabase.createClient) || null;
 
 (function(){
   "use strict";
@@ -378,7 +431,10 @@ import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js
   var loaded = false;
   var editingRoutines = false, editingProjects = false;
   var openNote = null, editNote = null, sorting = false, viewTomorrow = false;
-  var state = { inbox:[], today:[], log:{}, routines:[], rlog:{}, projects:[], lastDay:"", lastWeekly:"", plan:{ for:"", items:[] } };
+  function emptyState(){
+    return { inbox:[], today:[], log:{}, routines:[], rlog:{}, projects:[], lastDay:"", lastWeekly:"", plan:{ for:"", items:[] }, journal:{} };
+  }
+  var state = emptyState();
 
   /* 何かが壊れても、無言で止まらずに画面上部へ出す */
   function showFatal(msg){
@@ -440,7 +496,8 @@ import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js
 
   var el = {};
   ["dateLabel","todayCard","todayHead","inboxList","inboxCount","doneList","doneCount","week",
-   "addInput","rList","rCount","rInput","rEdit","pList","pInput","status"].forEach(function(id){ el[id] = document.getElementById(id); });
+   "addInput","rList","rCount","rInput","rEdit","pList","pInput","status",
+   "savedAt","syncNote","jHead","jDate","jPrevBtn","jNextBtn"].forEach(function(id){ el[id] = document.getElementById(id); });
 
   function setStatus(m){ if(el.status) el.status.textContent = m || ""; }
 
@@ -475,32 +532,22 @@ import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js
   function prune(){
     var keep = {};
     for (var i=0;i<70;i++) keep[keyBack(i)] = true;
-    [state.log, state.rlog].forEach(function(o){
+    if(!state.journal || typeof state.journal !== "object" || Array.isArray(state.journal)) state.journal = {};
+    [state.log, state.rlog, state.journal].forEach(function(o){
       Object.keys(o).forEach(function(k){ if(!keep[k]) delete o[k]; });
     });
   }
 
-  var saving = false, pending = false, localRev = 0, currentUserId = null;
-
-  async function save(){
-    if(!supabaseReady || !currentUserId){ setStatus("この画面では保存できません。開き直すと直ることがあります。"); return; }
-    if(saving){ pending = true; return; }
-    saving = true; prune(); localRev++;
-    var payload = { inbox:state.inbox, today:state.today, log:state.log,
-      routines:state.routines, rlog:state.rlog, projects:state.projects,
-      lastDay:state.lastDay, lastWeekly:state.lastWeekly, plan:state.plan, rev:localRev };
-    try{
-      var res = await supabase.from("app_state").upsert({ user_id:currentUserId, data: payload, updated_at: new Date().toISOString() });
-      if(res.error) throw res.error;
-      setStatus("");
-      var s = document.getElementById("savedAt");
-      if(s) s.textContent = "保存 " + hhmm(Date.now());
-    }catch(e){
-      setStatus("保存できませんでした(" + ((e&&e.message)||"不明") + ")。もう一度操作してください。");
-    }finally{
-      saving = false;
-      if(pending){ pending = false; save(); }
-    }
+  /* 状態が変わったら必ずここを呼ぶ。まず端末の控えに書き、そのあと Supabase へ送る */
+  var dirty = false, changeSeq = 0, editedBeforeLoad = false;
+  function save(){
+    if(!loaded) editedBeforeLoad = true;
+    prune();
+    changeSeq++;
+    dirty = true;
+    persistLocal();
+    updateIndicator();
+    sync();
   }
 
   /* Claudeが入れた🤖タスクのうち、期限がちょうど今日のものを置き場から今日の欄の最後へ移す。
@@ -701,13 +748,69 @@ import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js
     b.className = "btn-main" + (since === null || since >= 7 ? " due-now" : "");
   }
 
+  /* ---- 今日の記録(日記) ---- */
+  var J_FIELDS = ["received","diary","ideas"];
+  var J_IDS = { received:"jReceived", diary:"jDiary", ideas:"jIdeas" };
+  var J_MAX_BACK = 7;      /* 何日前まで開けるか */
+  var jOffset = 0;         /* 0=今日, 1=昨日 … */
+  var jTimer = null;
+
+  function autoGrow(ta){
+    ta.style.height = "auto";
+    ta.style.height = Math.max(64, ta.scrollHeight + 2) + "px";
+  }
+  function renderJournal(){
+    if(!el.jHead) return;
+    var k = keyBack(jOffset), L = labelOf(k);
+    var e = (state.journal && state.journal[k]) || {};
+    el.jHead.textContent = jOffset === 0 ? "今日の記録" : (jOffset === 1 ? "昨日の記録" : L.md + "の記録");
+    el.jDate.textContent = L.md + " (" + L.wd + ")";
+    el.jPrevBtn.disabled = jOffset >= J_MAX_BACK;
+    el.jNextBtn.disabled = jOffset <= 0;
+    J_FIELDS.forEach(function(f){
+      var ta = document.getElementById(J_IDS[f]);
+      if(!ta) return;
+      /* 書いている最中の欄は上書きしない */
+      if(document.activeElement === ta && ta.getAttribute("data-jkey") === k) return;
+      ta.value = e[f] || "";
+      ta.setAttribute("data-jkey", k);
+      autoGrow(ta);
+    });
+  }
+  function onJournalInput(ta){
+    var f = ta.getAttribute("data-jfield");
+    var k = ta.getAttribute("data-jkey") || keyBack(jOffset);
+    if(!state.journal || typeof state.journal !== "object") state.journal = {};
+    var e = state.journal[k] || { received:"", diary:"", ideas:"" };
+    e[f] = ta.value;
+    if(!e.received && !e.diary && !e.ideas) delete state.journal[k];
+    else state.journal[k] = e;
+    autoGrow(ta);
+    if(jTimer) clearTimeout(jTimer);
+    jTimer = setTimeout(function(){ jTimer = null; save(); }, 800);
+  }
+  /* 手を止めた・欄を離れた・画面を閉じるときに、待っている分をすぐ保存する */
+  function flushJournal(){
+    if(jTimer){ clearTimeout(jTimer); jTimer = null; save(); }
+  }
+  document.addEventListener("input", function(e){
+    var t = e.target;
+    if(t && t.getAttribute && t.getAttribute("data-jfield")){
+      try{ onJournalInput(t); }catch(err){ showFatal(err.message); }
+    }
+  });
+  document.addEventListener("focusout", function(e){
+    var t = e.target;
+    if(t && t.getAttribute && t.getAttribute("data-jfield")) flushJournal();
+  });
+
   /* 中身を書いている最中は、裏側の再描画で入力を消さない */
   function safeRender(){ if(editNote) return; render(); }
 
   function render(){
     var L = labelOf(keyOf(new Date()));
     el.dateLabel.textContent = L.md + " (" + L.wd + ")";
-    renderToday(); renderRoutines(); renderProjects(); renderInbox(); renderDone();
+    renderToday(); renderRoutines(); renderJournal(); renderProjects(); renderInbox(); renderDone();
   }
 
   /* ---- actions ---- */
@@ -765,6 +868,11 @@ import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js
       b.textContent = editingRoutines ? "とじる" : "曜日を変える・消す";
       if(el.rEdit) el.rEdit.hidden = !editingRoutines;
       renderRoutines(); return;
+    }
+    if(act === "j-prev" || act === "j-next"){
+      flushJournal();
+      jOffset = Math.min(J_MAX_BACK, Math.max(0, jOffset + (act === "j-prev" ? 1 : -1)));
+      renderJournal(); return;
     }
     if(act === "toggle-pedit"){
       editingProjects = !editingProjects;
@@ -961,19 +1069,365 @@ import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js
 
   render();
 
-  /* ---- auth + storage (Supabase) ---- */
+  /* ---- 端末の控え・同期・合わせる処理 ---- */
+
+  /* キーの並びに左右されない比較用の文字列(jsonb はキーの順番を並べ替えるため) */
+  function canon(v){
+    if(v === null || typeof v !== "object") return JSON.stringify(v === undefined ? null : v);
+    if(Array.isArray(v)) return "[" + v.map(function(x){ return x === undefined ? "null" : canon(x); }).join(",") + "]";
+    var ks = Object.keys(v).filter(function(k){ return v[k] !== undefined; }).sort();
+    return "{" + ks.map(function(k){ return JSON.stringify(k) + ":" + canon(v[k]); }).join(",") + "}";
+  }
+  function same(a, b){ return canon(a) === canon(b); }
+  function copy(v){ return v === undefined ? undefined : JSON.parse(JSON.stringify(v)); }
+  function isObj(v){ return !!v && typeof v === "object" && !Array.isArray(v); }
+
+  function normPlan(p){
+    p = clone(p, { for:"", items:[] });
+    if(!Array.isArray(p.items)) p = { for:"", items:[] };
+    if(typeof p.for !== "string") p.for = "";
+    return p;
+  }
+  /* 保存するデータの形(Supabase の app_state.data と同じ) */
+  function payloadOf(st){
+    return { inbox:st.inbox, today:st.today, log:st.log, routines:st.routines, rlog:st.rlog,
+      projects:st.projects, lastDay:st.lastDay, lastWeekly:st.lastWeekly, plan:st.plan, journal:st.journal };
+  }
+  /* 受け取ったデータを、欠けがない形にそろえる。
+     journal を知らない古い画面が保存した場合は、journal を消されたとみなさず手元の分を使う */
+  function normalize(v, journalFallback){
+    v = isObj(v) ? v : {};
+    return {
+      inbox: clone(v.inbox, []), today: clone(v.today, []), log: clone(v.log, {}),
+      routines: clone(v.routines, []), rlog: clone(v.rlog, {}), projects: clone(v.projects, []),
+      lastDay: typeof v.lastDay === "string" ? v.lastDay : "",
+      lastWeekly: typeof v.lastWeekly === "string" ? v.lastWeekly : "",
+      plan: normPlan(v.plan),
+      journal: ("journal" in v) ? clone(v.journal, {}) : clone(journalFallback, {})
+    };
+  }
+  function setStateFrom(d){
+    var n = normalize(d, state.journal);
+    Object.keys(n).forEach(function(k){ state[k] = n[k]; });
+  }
+  var EMPTY = normalize(payloadOf(emptyState()), {});
+
+  /* ---- 3方向の合わせ方 ----
+     B=最後に同期した時点、M=この端末、T=Supabase の最新 */
+  var MINOR = { skips:1, pickedOn:1, lastAt:1 };   /* 重なっても知らせない細かい項目 */
+  function sameIgnoringMinor(a, b){
+    function strip(o){ var r = {}; Object.keys(o||{}).forEach(function(k){ if(!MINOR[k]) r[k] = o[k]; }); return r; }
+    return same(strip(a), strip(b));
+  }
+  function mergeItem(m, t, ctx){
+    if(sameIgnoringMinor(m, t)){
+      var r = copy(m);
+      if(t.skips || m.skips) r.skips = Math.max(m.skips||0, t.skips||0);
+      if(t.lastAt || m.lastAt) r.lastAt = Math.max(m.lastAt||0, t.lastAt||0);
+      return r;
+    }
+    ctx.conflict = true;
+    return m;
+  }
+  function byId(list){ var o = {}; list.forEach(function(x){ if(x && x.id != null) o[x.id] = x; }); return o; }
+  function idsOf(list){ return list.filter(function(x){ return x && x.id != null; }).map(function(x){ return x.id; }); }
+
+  /* id を持つものの並び(置き場、今日やる、ルーティン、プロジェクト、その日のやったこと) */
+  function mergeList(B, M, T, ctx){
+    B = Array.isArray(B) ? B : []; M = Array.isArray(M) ? M : []; T = Array.isArray(T) ? T : [];
+    var mb = byId(B), mm = byId(M), mt = byId(T), keep = {};
+    var all = idsOf(M).concat(idsOf(T), idsOf(B)), seen = {};
+    all.forEach(function(id){
+      if(seen[id]) return; seen[id] = true;
+      var b = mb[id], m = mm[id], t = mt[id], r = null;
+      if(m && t){
+        if(same(m, t)) r = m;
+        else if(b && same(m, b)) r = t;
+        else if(b && same(t, b)) r = m;
+        else r = mergeItem(m, t, ctx);
+      } else if(m){
+        if(!b) r = m;                       /* この端末で足した */
+        else if(!same(m, b)) ctx.conflict = true;  /* ほかの端末で消した/移したものを、この端末で書き換えていた */
+      } else if(t){
+        if(!b) r = t;                       /* ほかの端末で足した */
+      }
+      if(r) keep[id] = r;
+    });
+    /* 並び順:この端末で並べ替えていればこの端末の順、そうでなければ最新の順 */
+    var mCommon = idsOf(M).filter(function(id){ return mb[id]; });
+    var bCommon = idsOf(B).filter(function(id){ return mm[id]; });
+    var first = same(mCommon, bCommon) ? T : M, second = first === T ? M : T;
+    var out = [], used = {};
+    first.concat(second).forEach(function(x){
+      if(!x || x.id == null || used[x.id] || !keep[x.id]) return;
+      used[x.id] = true; out.push(copy(keep[x.id]));
+    });
+    /* id のないもの(古いデータ)はこの端末の分を残す */
+    M.forEach(function(x){ if(!x || x.id == null) out.push(copy(x)); });
+    return out;
+  }
+  /* チェック済みの習慣ID(同じ日のIDを合わせる。外したものは外したままにする) */
+  function mergeIdSet(B, M, T){
+    B = Array.isArray(B) ? B : []; M = Array.isArray(M) ? M : []; T = Array.isArray(T) ? T : [];
+    var out = [];
+    M.concat(T).forEach(function(id){
+      if(out.indexOf(id) >= 0) return;
+      var inB = B.indexOf(id) >= 0, inM = M.indexOf(id) >= 0, inT = T.indexOf(id) >= 0;
+      if((inM && inT) || (inM && !inB) || (inT && !inB)) out.push(id);
+    });
+    return out;
+  }
+  function combineText(m, t){
+    m = m || ""; t = t || "";
+    if(!m) return t;
+    if(!t) return m;
+    if(m.indexOf(t) >= 0) return m;
+    if(t.indexOf(m) >= 0) return t;
+    return m + "\n" + t;   /* 両方の内容を残す */
+  }
+  function mergeJournalDay(b, m, t, ctx){
+    b = isObj(b) ? b : {}; m = isObj(m) ? m : {}; t = isObj(t) ? t : {};
+    var r = {};
+    J_FIELDS.forEach(function(f){
+      var bv = b[f] || "", mv = m[f] || "", tv = t[f] || "";
+      if(mv === tv || tv === bv) r[f] = mv;
+      else if(mv === bv) r[f] = tv;
+      else { r[f] = combineText(mv, tv); ctx.conflict = true; }
+    });
+    return (r.received || r.diary || r.ideas) ? r : undefined;
+  }
+  /* 日付キーごとに合わせる(log / rlog / journal) */
+  function mergeByDay(B, M, T, fn){
+    B = isObj(B) ? B : {}; M = isObj(M) ? M : {}; T = isObj(T) ? T : {};
+    var out = {}, keys = {};
+    Object.keys(M).concat(Object.keys(T)).forEach(function(k){ keys[k] = true; });
+    Object.keys(keys).forEach(function(k){
+      var b = B[k], m = M[k], t = T[k], r;
+      if(same(m, t)) r = m;
+      else if(same(m, b)) r = t;
+      else if(same(t, b)) r = m;
+      else r = fn(b, m, t);
+      if(r !== undefined && r !== null) out[k] = copy(r);
+    });
+    return out;
+  }
+  function mergeScalar(b, m, t, ctx, takeMax){
+    if(same(m, t)) return m;
+    if(same(m, b)) return t;
+    if(same(t, b)) return m;
+    if(takeMax) return (m || "") > (t || "") ? m : t;
+    ctx.conflict = true;
+    return m;
+  }
+  function merge3(B, M, T){
+    var ctx = { conflict:false };
+    var d = {};
+    d.inbox = mergeList(B.inbox, M.inbox, T.inbox, ctx);
+    d.today = mergeList(B.today, M.today, T.today, ctx);
+    d.routines = mergeList(B.routines, M.routines, T.routines, ctx);
+    d.projects = mergeList(B.projects, M.projects, T.projects, ctx);
+    var pi = mergeList(B.plan.items, M.plan.items, T.plan.items, ctx);
+    d.plan = { for: pi.length ? (mergeScalar(B.plan.for, M.plan.for, T.plan.for, ctx, true) || M.plan.for || T.plan.for) : "", items: pi };
+    var logCtx = { conflict:false };   /* やったことは両方残すので、知らせない */
+    d.log = mergeByDay(B.log, M.log, T.log, function(b, m, t){
+      return mergeList(b, m, t, logCtx).sort(function(x, y){ return (x.at||0) - (y.at||0); });
+    });
+    d.rlog = mergeByDay(B.rlog, M.rlog, T.rlog, mergeIdSet);
+    d.journal = mergeByDay(B.journal, M.journal, T.journal, function(b, m, t){ return mergeJournalDay(b, m, t, ctx); });
+    d.lastDay = mergeScalar(B.lastDay, M.lastDay, T.lastDay, ctx, true);
+    d.lastWeekly = mergeScalar(B.lastWeekly, M.lastWeekly, T.lastWeekly, ctx, true);
+    /* 同じタスクが2か所に入らないようにする(終わったもの → 今日やる → 明日やる → 置き場 の順で優先) */
+    var taken = {};
+    Object.keys(d.log).forEach(function(k){ (d.log[k]||[]).forEach(function(e){ if(e && e.id != null) taken[e.id] = true; }); });
+    function dedupe(list){ return list.filter(function(x){ if(!x || x.id == null) return true; if(taken[x.id]) return false; taken[x.id] = true; return true; }); }
+    d.today = dedupe(d.today); d.plan.items = dedupe(d.plan.items); d.inbox = dedupe(d.inbox);
+    if(!d.plan.items.length) d.plan.for = "";
+    return { data: d, conflict: ctx.conflict };
+  }
+
+  /* ---- 端末の控え(localStorage) ---- */
+  var CACHE_PREFIX = "tm:v1:", LAST_USER = "tm:lastUser";
+  var cacheUserId = null;   /* 控えの持ち主 */
+  var base = null;          /* 最後に Supabase と同期した時点のデータ */
+  var lastSavedTs = 0;
+
+  function readCache(uid){
+    try{
+      var raw = localStorage.getItem(CACHE_PREFIX + uid);
+      if(!raw) return null;
+      var c = JSON.parse(raw);
+      return (c && isObj(c.state)) ? c : null;
+    }catch(e){ return null; }
+  }
+  function persistLocal(){
+    if(!cacheUserId || !loaded) return;
+    try{
+      localStorage.setItem(CACHE_PREFIX + cacheUserId, JSON.stringify({
+        v:1, state: payloadOf(state), base: base, dirty: dirty, savedAt: lastSavedTs
+      }));
+    }catch(e){
+      setStatus("この端末に控えを保存できませんでした(" + ((e&&e.message)||"不明") + ")。");
+    }
+  }
+  function applyCache(c){
+    var n = normalize(c.state, {});
+    Object.keys(n).forEach(function(k){ state[k] = n[k]; });
+    base = c.base ? normalize(c.base, n.journal) : null;
+    dirty = !!c.dirty;
+    lastSavedTs = c.savedAt || 0;
+    loaded = true;
+  }
+  function resetState(){
+    var n = emptyState();
+    Object.keys(n).forEach(function(k){ state[k] = n[k]; });
+    base = null; dirty = false; lastSavedTs = 0; loaded = false; editedBeforeLoad = false;
+  }
+
+  /* ---- 保存状況の表示 ---- */
+  var sessionUserId = null, syncing = false;
+  function isOffline(){ return !navigator.onLine || !sessionUserId; }
+  function updateIndicator(){
+    var s = el.savedAt;
+    if(!s) return;
+    var off = isOffline();
+    if(dirty){
+      s.textContent = "未送信あり" + (off ? "・オフライン" : (syncing ? "・送信中" : ""));
+      s.className = "saved unsent";
+    } else if(loaded){
+      s.textContent = (lastSavedTs ? "保存済み " + hhmm(lastSavedTs) : "保存済み") + (off ? "・オフライン" : "");
+      s.className = "saved";
+    } else {
+      s.textContent = off ? "オフライン" : "";
+      s.className = "saved";
+    }
+  }
+  var noteTimer = null;
+  function showSyncNote(msg){
+    if(!el.syncNote) return;
+    el.syncNote.textContent = msg;
+    if(noteTimer) clearTimeout(noteTimer);
+    noteTimer = setTimeout(function(){ el.syncNote.textContent = ""; }, 30000);
+  }
+  function isNetworkError(e){
+    var m = String((e && (e.message || e.details)) || e || "");
+    return !navigator.onLine || /fetch|network|load failed|timed? ?out|abort/i.test(m);
+  }
+
+  /* ---- Supabase との同期 ---- */
   var SUPABASE_URL = "https://abudgjtxhbgxdjnztlpn.supabase.co";
   var SUPABASE_ANON_KEY = "sb_publishable_PWy11OVAdjdmg-crADJOPw_KRdJ5yv5";
-  var supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
-  var supabaseReady = true;
-  var storageStarted = false;
+  var AUTH_STORAGE_KEY = "sb-" + new URL(SUPABASE_URL).hostname.split(".")[0] + "-auth-token";
+  var supabase = null;
+  try{ if(createClient) supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY); }catch(e){ supabase = null; }
+  var supabaseReady = !!supabase;
+  if(!supabaseReady) setStatus("同期のしくみを読み込めませんでした。端末の控えだけで動いています。開き直すと直ることがあります。");
+  var serverRev = 0, serverSynced = false, rolloverReady = false, syncAgain = false;
+
+  async function readRemote(){
+    var r = await supabase.from("app_state").select("data, updated_at").eq("user_id", sessionUserId).maybeSingle();
+    if(r.error) throw r.error;
+    return r.data || null;
+  }
+  /* 読んだ時点から誰も書いていないときだけ書く(書かれていたら null を返して、読み直して合わせる) */
+  async function writeRemote(row, payload, force){
+    var now = new Date().toISOString();
+    if(!row){
+      var ins = await supabase.from("app_state").insert({ user_id:sessionUserId, data:payload, updated_at:now }).select("updated_at");
+      if(ins.error){ if(ins.error.code === "23505") return null; throw ins.error; }
+      return (ins.data && ins.data[0]) ? ins.data[0].updated_at : now;
+    }
+    var q = supabase.from("app_state").update({ data:payload, updated_at:now }).eq("user_id", sessionUserId);
+    if(!force && row.updated_at) q = q.eq("updated_at", row.updated_at);
+    var up = await q.select("updated_at");
+    if(up.error) throw up.error;
+    if(!up.data || !up.data.length){
+      if(force) throw new Error("保存先の行を書き換えられませんでした");
+      return null;
+    }
+    return up.data[0].updated_at;
+  }
+  /* Supabase の最新を、この端末の状態に取り込む */
+  function integrate(row){
+    var changed = false;
+    if(row && row.data){
+      var remote = normalize(row.data, base ? base.journal : state.journal);
+      serverRev = +(row.data.rev || 0);
+      var B = base || EMPTY;
+      if(!same(remote, B)){
+        var mine = normalize(payloadOf(state), state.journal);
+        if((!loaded && !editedBeforeLoad) || same(mine, B)){
+          setStateFrom(remote);
+        } else {
+          var mr = merge3(B, mine, remote);
+          setStateFrom(mr.data);
+          if(mr.conflict) showSyncNote("ほかの端末の変更と重なりました");
+        }
+        changed = true;
+      }
+      base = remote;
+    }
+    loaded = true;
+    rolloverReady = true;
+    if(rollover()) changed = true;
+    prune();
+    if(changed) safeRender();
+    if(!row) return true;
+    /* journal を知らない古い画面が保存したあとは、日記をサーバーに戻すために書き直す */
+    if(row.data && !("journal" in row.data) && Object.keys(state.journal || {}).length) return true;
+    return !same(normalize(payloadOf(state), state.journal), base);
+  }
+
+  async function sync(){
+    if(!supabaseReady || !sessionUserId) { updateIndicator(); return; }
+    if(syncing){ syncAgain = true; return; }
+    if(!navigator.onLine){ updateIndicator(); return; }
+    syncing = true; updateIndicator();
+    try{
+      for (var attempt = 0; attempt < 5; attempt++){
+        var row = await readRemote();
+        var need = integrate(row);
+        if(!need){
+          dirty = false;
+          if(!lastSavedTs) lastSavedTs = Date.now();
+          persistLocal();
+          break;
+        }
+        dirty = true;
+        var seq0 = changeSeq;
+        var payload = copy(payloadOf(state));
+        payload.rev = serverRev + 1;
+        persistLocal();
+        var at = await writeRemote(row, payload, attempt >= 3);
+        if(at === null) continue;   /* 読んだあとにほかの端末が書いた → 読み直して合わせる */
+        base = normalize(payload, payload.journal);
+        serverRev = payload.rev;
+        lastSavedTs = Date.now();
+        if(changeSeq === seq0) dirty = false;
+        persistLocal();
+        if(!dirty) break;
+      }
+      setStatus("");
+      if(!serverSynced){ serverSynced = true; pullClaudeInbox(); }
+    }catch(e){
+      persistLocal();
+      rolloverReady = true;
+      if(!isNetworkError(e)){
+        setStatus("保存できませんでした(" + ((e&&e.message)||"不明") + ")。変更はこの端末に残っていて、あとで自動で送ります。");
+      }
+    }finally{
+      syncing = false;
+      updateIndicator();
+      if(syncAgain){ syncAgain = false; setTimeout(sync, 0); }
+    }
+  }
+
+  /* ---- ログインまわり ---- */
+  var realtimeFor = null;
   var authMode = "login"; /* "login" or "signup" */
 
-  function showApp(session){
-    currentUserId = session.user.id;
+  function showAppView(){
     document.getElementById("loginScreen").style.display = "none";
     document.getElementById("app").style.display = "";
-    if(!storageStarted){ storageStarted = true; initStorage(); }
   }
   function showLogin(msg, info){
     document.getElementById("app").style.display = "none";
@@ -983,6 +1437,63 @@ import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js
     var i = document.getElementById("loginInfo");
     if(i) i.textContent = info || "";
   }
+  function hasStoredToken(){
+    try{ return !!localStorage.getItem(AUTH_STORAGE_KEY); }catch(e){ return false; }
+  }
+  function switchUser(uid){
+    cacheUserId = uid;
+    var c = readCache(uid);
+    if(c) applyCache(c); else resetState();
+    serverSynced = false;
+    rolloverReady = !!c && !navigator.onLine;
+    render();
+  }
+  function goOnline(session){
+    var uid = session.user.id;
+    if(cacheUserId !== uid) switchUser(uid);
+    sessionUserId = uid;
+    try{ localStorage.setItem(LAST_USER, uid); }catch(e){}
+    showAppView();
+    startRealtime();
+    updateIndicator();
+    sync();
+  }
+  function handleSession(session){
+    if(session && session.user){ goOnline(session); return; }
+    sessionUserId = null;
+    /* 電波がなくてログインの確認ができないだけなら、控えで使い続ける */
+    if(cacheUserId && loaded && hasStoredToken()){
+      showAppView();
+      if(!rolloverReady){ rolloverReady = true; if(rollover()) save(); render(); }
+      updateIndicator();
+      return;
+    }
+    showLogin();
+  }
+  var checkingAuth = false;
+  function recheckAuth(){
+    if(!supabaseReady || checkingAuth) return;
+    checkingAuth = true;
+    supabase.auth.getSession().then(function(res){
+      handleSession(res && res.data && res.data.session);
+    }, function(){}).finally(function(){ checkingAuth = false; });
+  }
+
+  /* 起動したら、まず端末の控えで画面を出す */
+  (function bootFromCache(){
+    var uid = null;
+    try{ uid = localStorage.getItem(LAST_USER); }catch(e){}
+    if(!uid) return;
+    var c = readCache(uid);
+    if(!c) return;
+    cacheUserId = uid;
+    applyCache(c);
+    showAppView();
+    /* オンラインなら、最新を取りにいってから日付の切り替えをする(二重に数えないため) */
+    if(!navigator.onLine){ rolloverReady = true; if(rollover()) save(); }
+    render();
+    updateIndicator();
+  })();
 
   var loginForm = document.getElementById("loginForm");
   var modeBtn = document.getElementById("modeSwitchBtn");
@@ -1009,6 +1520,7 @@ import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js
   if(loginForm){
     loginForm.addEventListener("submit", async function(e){
       e.preventDefault();
+      if(!supabaseReady){ showLogin("ログインのしくみを読み込めませんでした。電波のあるところで開き直してください。"); return; }
       var email = document.getElementById("loginEmail").value.trim();
       var pass = document.getElementById("loginPassword").value;
       submitBtn.disabled = true;
@@ -1025,7 +1537,7 @@ import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js
         } else {
           var res2 = await supabase.auth.signInWithPassword({ email: email, password: pass });
           if(res2.error) throw res2.error;
-          /* onAuthStateChange が showApp() を呼ぶ */
+          /* onAuthStateChange が goOnline() を呼ぶ */
         }
       }catch(err){
         showLogin((err && err.message) || "処理できませんでした");
@@ -1038,47 +1550,41 @@ import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js
   document.getElementById("app").addEventListener("click", function(e){
     var b = e.target.closest ? e.target.closest("button") : null;
     if(b && b.getAttribute("data-act") === "logout"){
-      supabase.auth.signOut().then(function(){ location.reload(); });
+      flushJournal();
+      if(dirty && !confirm("まだ送れていない変更があります。ログアウトすると、この端末の未送信の変更は消えます。ログアウトしますか?")) return;
+      var uid = cacheUserId;
+      try{
+        localStorage.removeItem(LAST_USER);
+        if(uid) localStorage.removeItem(CACHE_PREFIX + uid);
+      }catch(err){}
+      var done = function(){ location.reload(); };
+      if(supabaseReady) supabase.auth.signOut().then(done, done); else done();
     }
   });
 
   applyMode();
 
-  supabase.auth.onAuthStateChange(function(event, session){
-    if(session){ showApp(session); } else { currentUserId = null; showLogin(); }
-  });
-  supabase.auth.getSession().then(function(res){
-    if(res.data && res.data.session){ showApp(res.data.session); } else { showLogin(); }
-  });
-
-  function applyIncoming(v){
-    var rv = +((v && v.rev) || 0);
-    if(saving || pending || (loaded && rv < localRev)){ safeRender(); return; }
-    localRev = Math.max(localRev, rv);
-    state.inbox = clone(v.inbox, []);
-    state.today = clone(v.today, []);
-    state.log = clone(v.log, {});
-    state.routines = clone(v.routines, []);
-    state.rlog = clone(v.rlog, {});
-    state.projects = clone(v.projects, []);
-    state.lastDay = v.lastDay || "";
-    state.lastWeekly = v.lastWeekly || "";
-    state.plan = clone(v.plan, { for:"", items:[] });
-    if(!Array.isArray(state.plan.items)) state.plan = { for:"", items:[] };
-    var first = !loaded; loaded = true;
-    var changed = rollover();
-    safeRender();
-    if(first && changed) save();
+  if(supabaseReady){
+    supabase.auth.onAuthStateChange(function(event, session){
+      /* ここでは Supabase を直接呼ばない(ログイン処理の中から呼ばれるため) */
+      setTimeout(function(){ handleSession(session); }, 0);
+    });
+    supabase.auth.getSession().then(function(res){
+      handleSession(res && res.data && res.data.session);
+    }, function(){ handleSession(null); });
+  } else if(!cacheUserId){
+    showLogin("ログインのしくみを読み込めませんでした。電波のあるところで開き直してください。");
   }
 
   /* Claudeの受け取り箱(claude_inbox)から取り出して、置き場に「🤖」付きで入れる。
-     取り出した行は表から消えるので、同じタスクが二重に入ることはない。 */
+     取り出した行は表から消えるので、同じタスクが二重に入ることはない。
+     取り出した分はすぐ端末の控えに書くので、送るのに失敗しても消えない。 */
   var pullingClaude = false;
   async function pullClaudeInbox(){
-    if(!supabaseReady || !currentUserId || !loaded || pullingClaude) return;
+    if(!supabaseReady || !sessionUserId || !loaded || !serverSynced || pullingClaude || !navigator.onLine) return;
     pullingClaude = true;
     try{
-      var res = await supabase.from("claude_inbox").delete().eq("user_id", currentUserId).select("text, created_at");
+      var res = await supabase.from("claude_inbox").delete().eq("user_id", sessionUserId).select("text, created_at");
       if(res.error) return;
       var rows = (res.data || []).slice().sort(function(a,b){ return a.created_at < b.created_at ? -1 : 1; });
       if(!rows.length) return;
@@ -1096,46 +1602,47 @@ import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js
     }
   }
 
-  async function initStorage(){
-    try{
-      setStatus("");
-
-      var sel = await supabase.from("app_state").select("data").eq("user_id", currentUserId).maybeSingle();
-      if(sel.error) throw sel.error;
-
-      if(sel.data && sel.data.data){
-        applyIncoming(sel.data.data);
-      } else {
-        loaded = true;
-        rollover();
-        safeRender();
-        save();
-      }
-
-      supabase.channel("app_state-" + currentUserId)
-        .on("postgres_changes", { event: "*", schema: "public", table: "app_state", filter: "user_id=eq." + currentUserId }, function(payload){
-          var v = payload.new && payload.new.data;
-          if(v) applyIncoming(v);
-        })
-        .subscribe();
-
-      /* Claudeが追加したタスクを置き場へ移す */
-      pullClaudeInbox();
-      supabase.channel("claude_inbox-" + currentUserId)
-        .on("postgres_changes", { event: "INSERT", schema: "public", table: "claude_inbox", filter: "user_id=eq." + currentUserId }, function(){
-          pullClaudeInbox();
-        })
-        .subscribe();
-      document.addEventListener("visibilitychange", function(){
-        if(document.visibilityState === "visible") pullClaudeInbox();
-      });
-
-    }catch(e){
-      setStatus("同期を開始できませんでした(" + ((e&&e.message)||"不明") + ")。開き直してください。");
-    }
+  /* リアルタイム購読:ほかの端末が保存したら、読み直して合わせる */
+  function startRealtime(){
+    if(!supabaseReady || !sessionUserId || realtimeFor === sessionUserId) return;
+    realtimeFor = sessionUserId;
+    var me = sessionUserId;
+    supabase.channel("app_state-" + me)
+      .on("postgres_changes", { event: "*", schema: "public", table: "app_state", filter: "user_id=eq." + me }, function(payload){
+        var v = payload.new && payload.new.data;
+        if(!v) return;
+        if(base && same(normalize(v, base.journal), base)) return;   /* 自分が送った分 */
+        sync();
+      })
+      .subscribe();
+    /* Claudeが追加したタスクを置き場へ移す */
+    supabase.channel("claude_inbox-" + me)
+      .on("postgres_changes", { event: "INSERT", schema: "public", table: "claude_inbox", filter: "user_id=eq." + me }, function(){
+        pullClaudeInbox();
+      })
+      .subscribe();
   }
 
-  setInterval(function(){ if(loaded){ if(rollover()) save(); safeRender(); } }, 60000);
+  /* 電波が戻ったとき・画面を開き直したときに、未送信の分を送って最新を取りにいく */
+  function resume(){
+    if(!supabaseReady || !navigator.onLine){ updateIndicator(); return; }
+    if(!sessionUserId){ if(hasStoredToken()) recheckAuth(); return; }
+    sync();
+    pullClaudeInbox();
+  }
+  window.addEventListener("online", resume);
+  window.addEventListener("offline", updateIndicator);
+  document.addEventListener("visibilitychange", function(){
+    if(document.visibilityState === "visible") resume();
+    else { flushJournal(); persistLocal(); }
+  });
+  window.addEventListener("pagehide", function(){ flushJournal(); persistLocal(); });
+
+  setInterval(function(){
+    if(loaded && rolloverReady){ if(rollover()) save(); safeRender(); }
+    if(dirty && !syncing) resume();
+    else if(!sessionUserId && navigator.onLine && hasStoredToken()) recheckAuth();
+  }, 60000);
 })();
 </script>
 </body>
